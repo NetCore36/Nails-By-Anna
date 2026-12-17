@@ -2140,7 +2140,7 @@ function rDashTab(){
   const ghostTot = ghosts.reduce((s,p)=>s+p.prix,0);
   const totalCA  = rec+ghostTot;
   const net    = totalCA-depTot;
-  const count  = paid.length+ghosts.length;
+  const count  = paid.filter(p=>!p.splitOf).length+ghosts.filter(p=>!p.splitOf).length;
   const pm     = count?Math.round(totalCA/count):0;
 
   // KPIs
@@ -2232,7 +2232,7 @@ function rDashTab(){
 
   // ── Top prestations
   const nomCount={};
-  periodPS.forEach(p=>{nomCount[p.nom]=(nomCount[p.nom]||0)+1;});
+  periodPS.forEach(p=>{if(p.splitOf)return;nomCount[p.nom]=(nomCount[p.nom]||0)+1;});
   const top=Object.entries(nomCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const maxC=top[0]?top[0][1]:1;
   const PCOLS=['#C8736A','#8A9E8A','#7A9EC8','#C8A06A','#9E8AC8'];
@@ -2322,7 +2322,7 @@ function rPlist(){
   if(!L.length){el.innerHTML='<div class="empty"><div class="empty-dash"></div><div class="empty-txt">Aucune prestation</div></div>';return;}
   el.innerHTML=L.map(p=>`<div class="row" onclick="openPrestaDetail(${p.id})">
     <div class="row-bar" style="background:${p.ghost?'#555':p.pay==='ESP'?'#8A6830':p.pay==='VIR'?'#7A9E8A':'#C8736A'}"></div>
-    <div class="row-body"><div class="row-name">${p.ghost?'👻 ':''}${p.cl}</div><div class="row-meta">${p.nom} · ${fmtD(p.date)} · ${p.pay==='CB'?'Carte':p.pay==='VIR'?'Virement':'Espèces'}</div></div>
+    <div class="row-body"><div class="row-name">${p.ghost?'👻 ':''}${p.cl}</div><div class="row-meta">${p.nom} · ${fmtD(p.date)} · ${p.pay==='CB'?'Carte':p.pay==='VIR'?'Virement':'Espèces'}${p.split?' · ✂️ '+(p.dev||DEVISE_PRINC):''}</div></div>
     <div class="row-right"><span class="row-price">${p.prix} ${p.dev||D()}</span><span class="pill ${p.stat==='payé'?'p-ok':'p-ko'}">${p.stat}</span></div>
   </div>`).join('');
   rPCharts(L);
@@ -2456,7 +2456,7 @@ function rBilanMonth(){
   const net=tR-tD;
   const ne=document.getElementById('b-net');
   ne.textContent=cf(net)+' '+D();ne.style.color=net>=0?'var(--sage)':'var(--blush)';
-  document.getElementById('b-nb').textContent=all.length;
+  document.getElementById('b-nb').textContent=all.filter(p=>!p.splitOf).length;
   document.getElementById('b-nk').textContent=all.filter(p=>p.stat==='impayé').length;
 }
 
@@ -2471,7 +2471,7 @@ function rBilanYear(){
     const rec=mp.reduce((s,p)=>s+p.prix,0);
     const dep=DS.filter(d=>inM(d.date,m,bilanY)).reduce((s,d)=>s+d.m,0);
     const net=rec-dep;
-    const nb=PS.filter(p=>inM(p.date,m,bilanY)).length;
+    const nb=PS.filter(p=>inM(p.date,m,bilanY)&&!p.splitOf).length;
     const ghost=PS.filter(p=>inM(p.date,m,bilanY)&&p.ghost).reduce((s,p)=>s+p.prix,0);
     totalRec+=rec;totalDep+=dep;totalNb+=nb;totalGhost+=ghost;
     return{mname,rec,dep,net,nb,ghost};
@@ -3322,7 +3322,7 @@ function buildCaisseGrid() {
   const filtered = caisseFilter==='Tout' ? CATALOGUE : CATALOGUE.filter(c => prestCat(c.nom)===caisseFilter);
 
   grid.innerHTML = filtered.map((c, i) => {
-    const qty = caisseBasket.filter(l => l.nom === c.nom).length;
+    const qty = caisseBasket.filter(l => l.nom === c.nom && !l.splitOf).length;
     const colIdx = CATALOGUE.indexOf(c);
     const col = TILE_COLORS[colIdx % TILE_COLORS.length] || '#C8736A';
     const nomSafe = c.nom.replace(/'/g,"\\'");
@@ -3363,7 +3363,7 @@ function caisseAddItem(nom, prix) {
 
 function updateBasketBar() {
   const total = caisseBasket.reduce((s, l) => s + l.prix, 0);
-  const count = caisseBasket.length;
+  const count = caisseBasket.filter(l => !l.splitOf).length;
   const bar = document.getElementById('caisse-basket-bar');
   if(!count) { bar.style.display = 'none'; return; }
   bar.style.display = 'block';
@@ -3399,6 +3399,12 @@ function renderCheckoutItems() {
     const ghost = line.ghost;
     const pay   = line.pay;
     const isPromo = line.prix !== line.prixBase;
+    // Paiement divisé : la ligne principale et ses parties partagent le même groupe
+    const grpId   = line.splitOf || line.id;
+    const grp     = caisseBasket.filter(l => l.id === grpId || l.splitOf === grpId);
+    const isSplit = grp.length > 1;
+    const partNo  = grp.indexOf(line) + 1;
+    const grpTot  = grp.reduce((s, l) => s + toDevPrinc(l.prix, l.dev||DEVISE_PRINC), 0);
 
     const payBtns = PAY_OPTS.map(p => {
       const active = pay === p.k;
@@ -3418,15 +3424,24 @@ function renderCheckoutItems() {
     return '<div style="'
       + 'background:' + (ghost ? '#f5f5f5' : 'white') + ';'
       + 'border-radius:16px;padding:14px 16px;margin-bottom:10px;'
+      + (line.splitOf ? 'margin-left:18px;' : '')
       + 'border:1.5px solid ' + (ghost ? '#888' : 'var(--parch3)') + ';'
       + 'transition:background-color .2s,color .2s,border-color .2s,transform .2s,box-shadow .2s;">'
 
       // Row 1: name + delete button
       + '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">'
         + '<div style="font-size:14px;font-weight:500;color:' + (ghost ? '#666' : 'var(--ink)') + ';flex:1;line-height:1.3;">'
-          + (ghost ? '👻 ' : '') + line.nom
+          + (ghost ? '👻 ' : '') + (line.splitOf ? '↳ ' : '') + line.nom
+          + (isSplit
+            ? '<div style="font-size:11px;font-weight:400;color:var(--ink3);margin-top:2px;">✂️ Paiement divisé · partie ' + partNo + '/' + grp.length
+              + (line.splitOf ? '' : ' · total ' + cf(Math.round(grpTot*100)/100) + ' ' + DEVISE_PRINC) + '</div>'
+            : '')
         + '</div>'
-        + '<button onclick="coRemoveLine(' + idx + ')" style="'
+        + (line.splitOf ? '' : '<button onclick="coSplitLine(' + idx + ')" title="Payer une partie autrement (espèces, virement, euros…)" style="'
+          + 'background:none;border:1px solid var(--parch3);border-radius:10px;font-size:11px;color:var(--ink2);'
+          + 'cursor:pointer;padding:5px 9px;margin-left:8px;flex-shrink:0;font-family:var(--sans);white-space:nowrap;'
+          + '-webkit-tap-highlight-color:transparent;">✂️ Diviser</button>')
+        + '<button onclick="coRemoveLine(' + idx + ')" title="' + (line.splitOf ? 'Retirer cette partie' : 'Retirer') + '" style="'
           + 'background:none;border:none;font-size:18px;color:var(--parch3);'
           + 'cursor:pointer;padding:0 0 0 10px;line-height:1;flex-shrink:0;'
           + '-webkit-tap-highlight-color:transparent;'
@@ -3473,8 +3488,50 @@ function renderCheckoutItems() {
   }).join('');
 }
 
+// Convertit un montant de la devise principale vers une autre devise (inverse de toDevPrinc)
+function fromDevPrinc(montant, dev){
+  if(dev===DEVISE_PRINC) return montant;
+  if(dev==='EUR'&&DEVISE_PRINC==='CHF') return montant/TAUX_EUR_CHF;
+  if(dev==='CHF'&&DEVISE_PRINC==='EUR') return montant*TAUX_EUR_CHF;
+  return montant;
+}
+
+// ✂️ Paiement divisé : ajoute une partie au paiement de cette prestation.
+// Chaque partie a son propre montant, mode (carte/espèces/virement) et devise (CHF/€).
+function coSplitLine(idx) {
+  const line = caisseBasket[idx];
+  if(!line || line.splitOf) return;
+  const dev  = line.dev || DEVISE_PRINC;
+  const half = Math.round(line.prix / 2 * 100) / 100;
+  line.prix = Math.round((line.prix - half) * 100) / 100;
+  line.prixBase = line.prix;
+  caisseLineId++;
+  const part = {id: caisseLineId, splitOf: line.id, nom: line.nom, prixBase: half, prix: half,
+                dev: dev, pay: line.pay === 'ESP' ? 'VIR' : 'ESP', ghost: line.ghost};
+  // Insère la nouvelle partie après la dernière partie existante de ce groupe
+  let pos = idx;
+  caisseBasket.forEach((l, i) => { if(l.splitOf === line.id) pos = i; });
+  caisseBasket.splice(pos + 1, 0, part);
+  renderCheckoutItems();
+}
+
 function coRemoveLine(idx) {
-  caisseBasket.splice(idx, 1);
+  const line = caisseBasket[idx];
+  if(!line) return;
+  if(line.splitOf) {
+    // Retirer une partie : son montant revient sur la ligne principale
+    const main = caisseBasket.find(l => l.id === line.splitOf);
+    if(main) {
+      const back = fromDevPrinc(toDevPrinc(line.prix, line.dev||DEVISE_PRINC), main.dev||DEVISE_PRINC);
+      main.prix = Math.round((main.prix + back) * 100) / 100;
+      main.prixBase = main.prix;
+    }
+    caisseBasket.splice(idx, 1);
+    renderCheckoutItems();
+    return;
+  }
+  // Retirer une prestation : ses parties partent avec elle
+  caisseBasket = caisseBasket.filter(l => l !== line && l.splitOf !== line.id);
   if(!caisseBasket.length) { closeCaisseCheckout(); }
   else { renderCheckoutItems(); }
   buildCaisseGrid();
@@ -3517,10 +3574,14 @@ function coConfirm() {
   if(!caisseBasket.length) return;
   const today = new Date().toISOString().split('T')[0];
   let total = 0;
+  const recIds = {};   // id de ligne du panier -> id de la prestation enregistrée
+  const now = Date.now();
+  caisseBasket.forEach((line, i) => { recIds[line.id] = now + i; });
   caisseBasket.forEach((line, i) => {
-    total += line.prix;
-    PS.unshift({
-      id: Date.now() + i,
+    total += toDevPrinc(line.prix, line.dev||DEVISE_PRINC);
+    const isSplit = !!line.splitOf || caisseBasket.some(l => l.splitOf === line.id);
+    const rec = {
+      id: recIds[line.id],
       nom: line.nom,
       items: [{nom: line.nom, prix: line.prix, qty: 1}],
       cl: 'Cliente',
@@ -3532,14 +3593,17 @@ function coConfirm() {
       stat: 'payé',
       dev: line.dev || DEVISE_PRINC,
       ghost: line.ghost
-    });
+    };
+    if(isSplit) rec.split = true;                         // fait partie d'un paiement divisé
+    if(line.splitOf) rec.splitOf = recIds[line.splitOf];  // partie secondaire : ne compte pas comme une prestation de plus
+    PS.unshift(rec);
   });
   sv();
   caisseBasket = [];
   closeCaisseCheckout();
   buildCaisseGrid();
   rDash();
-  showToast('✓ Encaissé — ' + total + ' ' + D());
+  showToast('✓ Encaissé — ' + cf(Math.round(total*100)/100) + ' ' + DEVISE_PRINC);
 }
 function openNewPrestaModal() {
   document.getElementById('np-nom').value = '';
