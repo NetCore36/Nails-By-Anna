@@ -2777,7 +2777,7 @@ function genRecurrentes(){
       if(!alreadyExists){
         const day=String(Math.min(r.jour,28)).padStart(2,'0');
         const dateStr=`${y}-${String(mo+1).padStart(2,'0')}-${day}`;
-        DS.unshift({id:Date.now()+Math.random(),f:r.f,fac:'',m:r.m,dev:r.dev,date:dateStr,cat:r.cat,arts:[],auto:true,recId:r.id});
+        DS.unshift({id:Date.now()+Math.random(),f:r.f,fac:'',m:r.m,dev:r.dev,prix:Math.round(toDevPrinc(r.m,r.dev)*100)/100,date:dateStr,cat:r.cat,arts:[],auto:true,recId:r.id}); // prix = montant en devise principale (utilisé par l'accueil)
         generated++;
       }
       r.lastGen=key;
