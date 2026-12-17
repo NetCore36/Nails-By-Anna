@@ -3249,11 +3249,61 @@ function setTauxManuel(val){
 
 function exportData(){
   const data={prestations:PS,depenses:DS,clients:CS,fournisseurs:FS,recurrentes:REC,rdv:RDV,cats:CATS,devise:DEVISE,exported:new Date().toISOString()};
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download=`nails-anna-backup-${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
+  const json=JSON.stringify(data,null,2);
+  const fname=`nails-anna-backup-${new Date().toISOString().slice(0,10)}.json`;
+  const download=()=>{
+    const blob=new Blob([json],{type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=fname;
+    a.click();
+    markBackupDone();
+  };
+  // iPad / téléphone : feuille de partage (« Enregistrer dans Fichiers », AirDrop, e-mail…),
+  // plus fiable qu'un téléchargement dans une app installée sur l'écran d'accueil.
+  try{
+    const file=new File([json],fname,{type:'application/json'});
+    if(navigator.maxTouchPoints>0&&navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:'Sauvegarde Nails by Anna'})
+        .then(markBackupDone)
+        .catch(e=>{if(e&&e.name!=='AbortError')download();});
+      return;
+    }
+  }catch(e){}
+  download();
+}
+
+// ─── RAPPEL DE SAUVEGARDE ───
+// Les données ne vivent que sur cet appareil : on rappelle d'en faire une copie au moins tous les 30 jours.
+const BACKUP_EVERY_DAYS=30, BACKUP_SNOOZE_DAYS=7;
+function markBackupDone(){
+  localStorage.setItem('nba5lastbackup',new Date().toISOString());
+  localStorage.removeItem('nba5backupsnooze');
+  const b=document.getElementById('backup-banner');if(b)b.remove();
+  showToast('💾 Sauvegarde faite ✓');
+}
+function snoozeBackup(){
+  localStorage.setItem('nba5backupsnooze',new Date(Date.now()+BACKUP_SNOOZE_DAYS*86400000).toISOString());
+  const b=document.getElementById('backup-banner');if(b)b.remove();
+}
+function checkBackupReminder(){
+  if(document.getElementById('backup-banner'))return;
+  if(!(PS.length||DS.length||CS.length))return;            // rien à sauvegarder
+  const now=Date.now();
+  const snooze=localStorage.getItem('nba5backupsnooze');
+  if(snooze&&new Date(snooze).getTime()>now)return;        // « Plus tard » récent
+  const last=localStorage.getItem('nba5lastbackup');
+  const days=last?Math.floor((now-new Date(last).getTime())/86400000):null;
+  if(days!==null&&days<BACKUP_EVERY_DAYS)return;
+  const msg=days===null?"Aucune sauvegarde de tes données pour l'instant.":'Dernière sauvegarde il y a '+days+' jours.';
+  const bar=document.createElement('div');
+  bar.id='backup-banner';
+  bar.style.cssText='flex-shrink:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--amber-bg);color:var(--amber-text);font-size:13px;border-bottom:1px solid var(--parch3);';
+  bar.innerHTML='<span style="flex:1;min-width:180px;">💾 '+msg+' Tes données ne sont que sur cet appareil.</span>'
+    +'<button onclick="exportData()" style="padding:8px 14px;border:none;border-radius:10px;background:var(--ink);color:#F6F3EE;font-family:var(--sans);font-size:13px;cursor:pointer;">Sauvegarder</button>'
+    +'<button onclick="snoozeBackup()" style="padding:8px 10px;border:1px solid var(--parch3);border-radius:10px;background:white;color:var(--ink2);font-family:var(--sans);font-size:12px;cursor:pointer;">Plus tard</button>';
+  const hdr=document.querySelector('#app > .hdr');
+  if(hdr)hdr.insertAdjacentElement('afterend',bar);
 }
 
 function confirmReset(){
@@ -3870,6 +3920,7 @@ genRecurrentes();
 rDash();
 rBilan();
 buildCaisseGrid();
+checkBackupReminder();
 
 // Sur téléphone/iPad, l'app installée reste ouverte en arrière-plan pendant des semaines sans redémarrer,
 // et toute l'app garde la date du jour d'ouverture (NOW). À chaque retour au premier plan :
