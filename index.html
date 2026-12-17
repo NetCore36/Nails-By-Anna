@@ -3871,12 +3871,20 @@ rDash();
 rBilan();
 buildCaisseGrid();
 
-// Sur téléphone, l'app installée reste ouverte en arrière-plan pendant des jours sans redémarrer :
-// on revérifie donc les dépenses récurrentes à chaque retour au premier plan (sans attendre un redémarrage).
-document.addEventListener('visibilitychange',()=>{
+// Sur téléphone/iPad, l'app installée reste ouverte en arrière-plan pendant des semaines sans redémarrer,
+// et toute l'app garde la date du jour d'ouverture (NOW). À chaque retour au premier plan :
+// - si le jour a changé, on recharge l'app (les données sont déjà enregistrées) pour tout remettre à la bonne date ;
+// - sinon, on revérifie quand même les dépenses récurrentes.
+const OPEN_DAY=todStr();
+function onAppResume(){
   if(document.hidden)return;
+  const d=new Date();
+  const today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(today!==OPEN_DAY){location.reload();return;}
   if(genRecurrentes()>0){try{rDash();rBilan();rDlist();rRecurrentes();}catch(e){}}
-});
+}
+document.addEventListener('visibilitychange',onAppResume);
+window.addEventListener('pageshow',e=>{if(e.persisted)onAppResume();});
 
 // ─── MODE HORS LIGNE ───
 let isOnline = navigator.onLine;
