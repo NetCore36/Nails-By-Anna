@@ -416,9 +416,9 @@ button[onclick*="closeCaisseCheckout"] {
 
 /* ─── IPAD : ≥768px (portrait + paysage) ─── */
 @media (min-width: 768px) {
-  /* Container plus large sur iPad Pro 12.9" */
+  /* L'app occupe toute la largeur de l'iPad (avant : bloquée à 1100px, bandes vides sur les côtés en paysage) */
   #app {
-    max-width: 1100px;
+    max-width: none;
   }
   /* Polices : on remonte légèrement pour la distance de lecture iPad (~35-40 cm) */
   .row-name, .cl-name { font-size: 14px; }
