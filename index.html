@@ -2752,7 +2752,7 @@ function recMonthsLeft(r){
 }
 
 function genRecurrentes(){
-  const today=NOW;
+  const today=new Date(); // date réelle (NOW est figée à l'ouverture de l'app)
   let generated=0;
   REC.forEach(r=>{
     if(!r.active)return;
@@ -2785,6 +2785,7 @@ function genRecurrentes(){
     }
   });
   if(generated>0){sv();if(generated===1)showToast('🔄 1 dépense récurrente générée');else showToast(`🔄 ${generated} dépenses récurrentes générées`);}
+  return generated;
 }
 
 function rRecurrentes(){
@@ -3869,6 +3870,13 @@ genRecurrentes();
 rDash();
 rBilan();
 buildCaisseGrid();
+
+// Sur téléphone, l'app installée reste ouverte en arrière-plan pendant des jours sans redémarrer :
+// on revérifie donc les dépenses récurrentes à chaque retour au premier plan (sans attendre un redémarrage).
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return;
+  if(genRecurrentes()>0){try{rDash();rBilan();rDlist();rRecurrentes();}catch(e){}}
+});
 
 // ─── MODE HORS LIGNE ───
 let isOnline = navigator.onLine;
