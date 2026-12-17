@@ -1754,7 +1754,7 @@ function setF(f,btn){FM=f;document.querySelectorAll('#fchips .chip').forEach(c=>
 
 function getCD(name){
   const pr=PS.filter(p=>p.cl.toLowerCase()===name.toLowerCase());
-  const ca=pr.filter(p=>p.stat==='payé').reduce((s,p)=>s+p.prix,0);
+  const ca=pr.filter(p=>p.stat==='payé').reduce((s,p)=>s+recP(p),0);
   const last=pr.length?[...pr].sort((a,b)=>b.date.localeCompare(a.date))[0].date:'—';
   return{pr,ca,visits:pr.length,last};
 }
@@ -2043,11 +2043,11 @@ function rDashAlways(){
   const m=NOW.getMonth(), y=NOW.getFullYear();
 
   const jourRec=PS.filter(p=>p.date===tod&&p.stat==='payé'&&!p.ghost).reduce((s,p)=>s+(p.dev===DEVISE_PRINC?p.prix:(p.prixPrinc||toDevPrinc(p.prix,p.dev||DEVISE_PRINC))),0);
-  const jourDep=DS.filter(d=>d.date===tod).reduce((s,d)=>s+d.prix,0);
+  const jourDep=DS.filter(d=>d.date===tod).reduce((s,d)=>s+depP(d),0);
   const moisRec=PS.filter(p=>inM(p.date,m,y)&&p.stat==='payé'&&!p.ghost).reduce((s,p)=>s+(p.dev===DEVISE_PRINC?p.prix:(p.prixPrinc||toDevPrinc(p.prix,p.dev||DEVISE_PRINC))),0);
-  const moisDep=DS.filter(d=>inM(d.date,m,y)).reduce((s,d)=>s+d.prix,0);
+  const moisDep=DS.filter(d=>inM(d.date,m,y)).reduce((s,d)=>s+depP(d),0);
   const anRec=PS.filter(p=>inY(p.date,y)&&p.stat==='payé'&&!p.ghost).reduce((s,p)=>s+(p.dev===DEVISE_PRINC?p.prix:(p.prixPrinc||toDevPrinc(p.prix,p.dev||DEVISE_PRINC))),0);
-  const anDep=DS.filter(d=>inY(d.date,y)).reduce((s,d)=>s+d.prix,0);
+  const anDep=DS.filter(d=>inY(d.date,y)).reduce((s,d)=>s+depP(d),0);
 
   document.getElementById('always-jour').textContent=cf(Math.round(jourRec*100)/100)+' '+DEVISE_PRINC;
   document.getElementById('always-jour-dep').innerHTML='<span style="opacity:.5;">—</span> '+cf(jourDep)+' '+dev+' charges';
@@ -2084,7 +2084,7 @@ function rDashTab(){
     const slots=['8-10h','10-12h','12-14h','14-16h','16-18h','18-20h'];
     chartBars=slots.map((_,i)=>{
       const hStart=8+i*2, hEnd=hStart+2;
-      return periodPS.filter(p=>p.stat==='payé'&&p.heure&&parseInt(p.heure)>=hStart&&parseInt(p.heure)<hEnd).reduce((s,p)=>s+p.prix,0);
+      return periodPS.filter(p=>p.stat==='payé'&&p.heure&&parseInt(p.heure)>=hStart&&parseInt(p.heure)<hEnd).reduce((s,p)=>s+recP(p),0);
     });
     chartLabels=slots;
     document.getElementById('dash-goal-card').style.display='none';
@@ -2095,7 +2095,7 @@ function rDashTab(){
     periodPS=PS.filter(p=>{const dd=new Date(p.date);return dd>=mon&&dd<=sun;});
     periodDS=DS.filter(d=>{const dd=new Date(d.date);return dd>=mon&&dd<=sun;});
     chartTitle='CA par jour'; chartLabels=['L','M','M','J','V','S','D'];
-    chartBars=chartLabels.map((_,i)=>{const dd=new Date(mon);dd.setDate(mon.getDate()+i);const dk=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');return periodPS.filter(p=>p.date===dk&&p.stat==='payé').reduce((s,p)=>s+p.prix,0);});
+    chartBars=chartLabels.map((_,i)=>{const dd=new Date(mon);dd.setDate(mon.getDate()+i);const dk=dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');return periodPS.filter(p=>p.date===dk&&p.stat==='payé').reduce((s,p)=>s+recP(p),0);});
     document.getElementById('dash-goal-card').style.display='none';
   } else if(dashTab==='mois'){
     const d=new Date(now.getFullYear(),now.getMonth()+dashOffset,1);
@@ -2105,10 +2105,10 @@ function rDashTab(){
     periodDS=DS.filter(d2=>inM(d2.date,bM,bY));
     chartTitle='CA par semaine'; const dim=new Date(bY,bM+1,0).getDate();
     chartBars=[]; chartLabels=[];
-    for(let s=1;s<=dim;s+=7){const e=Math.min(s+6,dim);const tot=periodPS.filter(p=>{const dd=parseInt(p.date.split('-')[2]);return dd>=s&&dd<=e&&p.stat==='payé';}).reduce((s2,p)=>s2+p.prix,0);chartBars.push(tot);chartLabels.push('S'+Math.ceil(s/7));}
+    for(let s=1;s<=dim;s+=7){const e=Math.min(s+6,dim);const tot=periodPS.filter(p=>{const dd=parseInt(p.date.split('-')[2]);return dd>=s&&dd<=e&&p.stat==='payé';}).reduce((s2,p)=>s2+recP(p),0);chartBars.push(tot);chartLabels.push('S'+Math.ceil(s/7));}
     // Objectif
-    const rec=periodPS.filter(p=>p.stat==='payé'&&!p.ghost).reduce((s,p)=>s+p.prix,0);
-    const ghost=periodPS.filter(p=>p.ghost).reduce((s,p)=>s+p.prix,0);
+    const rec=periodPS.filter(p=>p.stat==='payé'&&!p.ghost).reduce((s,p)=>s+recP(p),0);
+    const ghost=periodPS.filter(p=>p.ghost).reduce((s,p)=>s+recP(p),0);
     const totalReal=rec+ghost;
     const pct=Math.min(Math.round(totalReal/GOAL_MONTH*100),100);
     const dayOfMonth=dashOffset===0?now.getDate():dim;
@@ -2125,7 +2125,7 @@ function rDashTab(){
     periodPS=PS.filter(p=>inY(p.date,bY));
     periodDS=DS.filter(d2=>inY(d2.date,bY));
     chartTitle='CA par mois'; chartLabels=MNC;
-    chartBars=MNC.map((_,i)=>periodPS.filter(p=>inM(p.date,i,bY)&&p.stat==='payé').reduce((s,p)=>s+p.prix,0));
+    chartBars=MNC.map((_,i)=>periodPS.filter(p=>inM(p.date,i,bY)&&p.stat==='payé').reduce((s,p)=>s+recP(p),0));
     document.getElementById('dash-goal-card').style.display='none';
   }
 
@@ -2135,9 +2135,9 @@ function rDashTab(){
   // ── Compute metrics
   const paid   = periodPS.filter(p=>p.stat==='payé'&&!p.ghost);
   const ghosts = periodPS.filter(p=>p.ghost);
-  const depTot = periodDS.reduce((s,d)=>s+d.prix,0);
-  const rec    = paid.reduce((s,p)=>s+p.prix,0);
-  const ghostTot = ghosts.reduce((s,p)=>s+p.prix,0);
+  const depTot = periodDS.reduce((s,d)=>s+depP(d),0);
+  const rec    = paid.reduce((s,p)=>s+recP(p),0);
+  const ghostTot = ghosts.reduce((s,p)=>s+recP(p),0);
   const totalCA  = rec+ghostTot;
   const net    = totalCA-depTot;
   const count  = paid.filter(p=>!p.splitOf).length+ghosts.filter(p=>!p.splitOf).length;
@@ -2250,9 +2250,9 @@ function rDashTab(){
     :'<div style="font-size:13px;color:var(--ink3);padding:4px 0;">Aucune prestation</div>';
 
   // ── Paiements
-  const cb=periodPS.filter(p=>p.pay==='CB').reduce((s,p)=>s+p.prix,0);
-  const esp=periodPS.filter(p=>p.pay==='ESP').reduce((s,p)=>s+p.prix,0);
-  const vir=periodPS.filter(p=>p.pay==='VIR').reduce((s,p)=>s+p.prix,0);
+  const cb=periodPS.filter(p=>p.pay==='CB').reduce((s,p)=>s+recP(p),0);
+  const esp=periodPS.filter(p=>p.pay==='ESP').reduce((s,p)=>s+recP(p),0);
+  const vir=periodPS.filter(p=>p.pay==='VIR').reduce((s,p)=>s+recP(p),0);
   const tot2=cb+esp+vir||1;
   document.getElementById('dash-pay-breakdown').innerHTML=[
     {ic:'💳',lbl:'Carte',    val:cb, col:'var(--blush)'},
@@ -2338,7 +2338,7 @@ function rPCharts(L){
 
   // ── 1. CA PAR SEMAINE ──
   const weeks={S1:0,S2:0,S3:0,S4:0,S5:0};
-  L.forEach(p=>{const d=parseInt(p.date.split('-')[2]);const w='S'+(d<=7?1:d<=14?2:d<=21?3:d<=28?4:5);weeks[w]+=p.prix;});
+  L.forEach(p=>{const d=parseInt(p.date.split('-')[2]);const w='S'+(d<=7?1:d<=14?2:d<=21?3:d<=28?4:5);weeks[w]+=recP(p);});
   const wkLabels=Object.keys(weeks).filter(k=>weeks[k]>0||true);
   if(wkChartInst)wkChartInst.destroy();
   wkChartInst=new Chart(document.getElementById('wkChart'),{
@@ -2363,8 +2363,8 @@ function rPCharts(L){
   });
 
   // ── 3. ENCAISSEMENT (payé vs impayé) ──
-  const paye=L.filter(p=>p.stat==='payé').reduce((s,p)=>s+p.prix,0);
-  const impaye=L.filter(p=>p.stat==='impayé').reduce((s,p)=>s+p.prix,0);
+  const paye=L.filter(p=>p.stat==='payé').reduce((s,p)=>s+recP(p),0);
+  const impaye=L.filter(p=>p.stat==='impayé').reduce((s,p)=>s+recP(p),0);
   if(encChartInst)encChartInst.destroy();
   encChartInst=new Chart(document.getElementById('encChart'),{
     type:'doughnut',
@@ -2386,7 +2386,7 @@ function rDlist(){
   const lbl=depView==='year'?String(depY):MN[depM]+' '+depY;
   document.getElementById('dep-period').textContent=lbl;
   const filt=depView==='year'?DS.filter(d=>inY(d.date,depY)):DS.filter(d=>inM(d.date,depM,depY));
-  const tot=filt.reduce((s,d)=>s+d.m,0);
+  const tot=filt.reduce((s,d)=>s+depP(d),0);
   document.getElementById('dtot').textContent=cf(tot)+' '+D();
   const el=document.getElementById('dlist');
   if(!filt.length){el.innerHTML='<div class="empty"><div class="empty-dash"></div><div class="empty-txt">Aucune dépense</div></div>';return;}
@@ -2436,11 +2436,11 @@ function rBilanMonth(){
   const mp=PS.filter(p=>inM(p.date,bM,bY)&&p.stat==='payé'&&!p.ghost);
   const mpGhost=PS.filter(p=>inM(p.date,bM,bY)&&p.ghost);
   const all=PS.filter(p=>inM(p.date,bM,bY));
-  const cb=mp.filter(p=>p.pay==='CB').reduce((s,p)=>s+p.prix,0);
-  const esp=mp.filter(p=>p.pay==='ESP').reduce((s,p)=>s+p.prix,0);
-  const vir=mp.filter(p=>p.pay==='VIR').reduce((s,p)=>s+p.prix,0);
+  const cb=mp.filter(p=>p.pay==='CB').reduce((s,p)=>s+recP(p),0);
+  const esp=mp.filter(p=>p.pay==='ESP').reduce((s,p)=>s+recP(p),0);
+  const vir=mp.filter(p=>p.pay==='VIR').reduce((s,p)=>s+recP(p),0);
   const tR=cb+esp+vir;
-  const ghostTot=mpGhost.reduce((s,p)=>s+p.prix,0);
+  const ghostTot=mpGhost.reduce((s,p)=>s+recP(p),0);
   document.getElementById('b-cb').textContent=cf(cb)+' '+D();
   document.getElementById('b-esp').textContent=cf(esp)+' '+D();
   document.getElementById('b-vir').textContent=cf(vir)+' '+D();
@@ -2449,9 +2449,9 @@ function rBilanMonth(){
   if(ghostTot>0){gb.style.display='block';document.getElementById('b-ghost').textContent=cf(ghostTot)+' '+D();document.getElementById('b-rec-total').textContent=cf(tR+ghostTot)+' '+D();}
   else{gb.style.display='none';}
   const md=DS.filter(d=>inM(d.date,bM,bY));
-  const tD=md.reduce((s,d)=>s+d.m,0);
+  const tD=md.reduce((s,d)=>s+depP(d),0);
   document.getElementById('b-dep').textContent=cf(tD)+' '+D();
-  const cats={};md.forEach(d=>{cats[d.cat]=(cats[d.cat]||0)+d.m;});
+  const cats={};md.forEach(d=>{cats[d.cat]=(cats[d.cat]||0)+depP(d);});
   document.getElementById('b-cats').innerHTML=Object.entries(cats).map(([c,v])=>`<div class="bline"><span>${c}</span><span>${cf(v)} ${D()}</span></div>`).join('')||'<div class="bline"><span style="color:var(--ink3)">Aucune dépense</span><span>—</span></div>';
   const net=tR-tD;
   const ne=document.getElementById('b-net');
@@ -2468,11 +2468,11 @@ function rBilanYear(){
   let totalRec=0,totalDep=0,totalNb=0,totalGhost=0;
   const rows=MN.map((mname,m)=>{
     const mp=PS.filter(p=>inM(p.date,m,bilanY)&&p.stat==='payé'&&!p.ghost);
-    const rec=mp.reduce((s,p)=>s+p.prix,0);
-    const dep=DS.filter(d=>inM(d.date,m,bilanY)).reduce((s,d)=>s+d.m,0);
+    const rec=mp.reduce((s,p)=>s+recP(p),0);
+    const dep=DS.filter(d=>inM(d.date,m,bilanY)).reduce((s,d)=>s+depP(d),0);
     const net=rec-dep;
     const nb=PS.filter(p=>inM(p.date,m,bilanY)&&!p.splitOf).length;
-    const ghost=PS.filter(p=>inM(p.date,m,bilanY)&&p.ghost).reduce((s,p)=>s+p.prix,0);
+    const ghost=PS.filter(p=>inM(p.date,m,bilanY)&&p.ghost).reduce((s,p)=>s+recP(p),0);
     totalRec+=rec;totalDep+=dep;totalNb+=nb;totalGhost+=ghost;
     return{mname,rec,dep,net,nb,ghost};
   });
@@ -2601,7 +2601,7 @@ function rFourn(){
   DS.forEach(d=>{
     const k=d.f.toLowerCase();
     if(!map[k])map[k]={name:d.f,total:0,count:0,cats:new Set(),last:'',rows:[]};
-    map[k].total+=d.m;
+    map[k].total+=depP(d);
     map[k].count++;
     map[k].cats.add(d.cat);
     if(!map[k].last||d.date>map[k].last)map[k].last=d.date;
@@ -3174,6 +3174,18 @@ function toDevPrinc(montant, dev){
   if(dev==='EUR'&&DEVISE_PRINC==='CHF') return montant*TAUX_EUR_CHF;
   if(dev==='CHF'&&DEVISE_PRINC==='EUR') return montant/TAUX_EUR_CHF;
   return montant;
+}
+// Montant d'une prestation en devise principale (pour tous les totaux : accueil, bilan, graphiques…)
+function recP(p){
+  if(!p.dev||p.dev===DEVISE_PRINC) return p.prix||0;
+  return p.prixPrinc||toDevPrinc(p.prix||0,p.dev);
+}
+// Montant d'une dépense en devise principale. d.prix est le montant converti ; s'il vaut encore d.m
+// pour une dépense en devise étrangère, c'est qu'il n'a jamais été converti : on convertit d.m.
+function depP(d){
+  if(!d.dev||d.dev===DEVISE_PRINC) return d.m!==undefined?(d.m||0):(d.prix||0);
+  if(d.prix!==undefined&&d.prix!==d.m) return d.prix;
+  return toDevPrinc(d.m||0,d.dev);
 }
 // Formate avec devise
 
